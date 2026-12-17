@@ -1,0 +1,103 @@
+{
+  "admission": {
+    "decision": "admit",
+    "eligible_count": 1,
+    "shortfall": 0,
+    "requested": {
+      "mib": 1024,
+      "count": 1,
+      "margin": 512,
+      "max_busy": 70
+    },
+    "selected_indices": [
+      0
+    ],
+    "devices": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "free_mib": [
+          13628,
+          13626,
+          13626
+        ],
+        "utilization_pct": [
+          10,
+          10,
+          11
+        ],
+        "reasons": []
+      }
+    ]
+  },
+  "child": {
+    "model": "NVIDIA GeForce RTX 5070 Ti",
+    "torch": "2.7.1+cu128",
+    "cuda": "12.8",
+    "mask_count": 1,
+    "matrix_side": 512,
+    "checksum": 134217728
+  },
+  "competing_plan": {
+    "decision": "wait",
+    "eligible_count": 0,
+    "shortfall": 1,
+    "requested": {
+      "mib": 1024,
+      "count": 1,
+      "margin": 512,
+      "max_busy": 70
+    },
+    "selected_indices": [],
+    "devices": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "free_mib": [
+          13341,
+          13341,
+          13341
+        ],
+        "utilization_pct": [
+          10,
+          10,
+          10
+        ],
+        "reasons": [
+          "leased"
+        ]
+      }
+    ]
+  },
+  "after_exit": {
+    "decision": "admit",
+    "eligible_count": 1,
+    "shortfall": 0,
+    "requested": {
+      "mib": 1024,
+      "count": 1,
+      "margin": 512,
+      "max_busy": 70
+    },
+    "selected_indices": [
+      0
+    ],
+    "devices": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "free_mib": [
+          13624,
+          13626,
+          13617
+        ],
+        "utilization_pct": [
+          10,
+          10,
+          11
+        ],
+        "reasons": []
+      }
+    ]
+  }
+}

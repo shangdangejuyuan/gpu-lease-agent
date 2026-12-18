@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import math
 import os
 import sqlite3
 import subprocess
@@ -27,6 +28,11 @@ class Request:
     max_busy: int = 50
 
     def __post_init__(self):
+        if not all(
+            type(value) is int
+            for value in (self.mib, self.count, self.margin, self.max_busy)
+        ):
+            raise ValueError("GPU resource requests require integer values")
         if (
             self.mib <= 0
             or self.count < 1
@@ -45,9 +51,10 @@ def parse(text):
         if (
             key in result
             or not key.startswith("GPU-")
+            or not key[4:]
             or any(item.index == int(i) for item in result.values())
         ):
-            raise ValueError("duplicate or invalid GPU UUID")
+            raise ValueError("duplicate or invalid GPU index or UUID")
         sample = Sample(int(i), name, key, int(free), int(busy))
         if sample.index < 0 or sample.free < 0 or not 0 <= sample.busy <= 100:
             raise ValueError("invalid telemetry")
@@ -55,7 +62,46 @@ def parse(text):
     return result
 
 
+def _nvidia_environment():
+    """Windows NVML needs a program directory, even in a minimal MCP process."""
+    if os.name != "nt":
+        return None
+    env = {
+        key: os.environ[key]
+        for key in (
+            "PATH",
+            "SYSTEMROOT",
+            "WINDIR",
+            "PROGRAMFILES",
+            "PROGRAMW6432",
+            "TEMP",
+            "TMP",
+            "CUDA_VISIBLE_DEVICES",
+        )
+        if key in os.environ
+    }
+    if not (env.get("PROGRAMFILES") or env.get("PROGRAMW6432")):
+        import winreg
+
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"SOFTWARE\Microsoft\Windows\CurrentVersion",
+                0,
+                winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
+            ) as key:
+                env["PROGRAMFILES"] = winreg.QueryValueEx(key, "ProgramFilesDir")[0]
+        except OSError as exc:
+            raise RuntimeError(
+                "Set PROGRAMFILES in the Windows MCP environment"
+            ) from exc
+    return env
+
+
 def observe():
+    mask = os.getenv("CUDA_VISIBLE_DEVICES")
+    if mask is not None and mask.strip() in ("", "-1"):
+        return {}
     text = subprocess.check_output(
         [
             "nvidia-smi",
@@ -64,13 +110,11 @@ def observe():
         ],
         text=True,
         timeout=8,
+        env=_nvidia_environment(),
     )
     data = parse(text)
-    mask = os.getenv("CUDA_VISIBLE_DEVICES")
     if mask is not None:
         allowed = {item.strip() for item in mask.split(",")}
-        if allowed == {""} or allowed == {"-1"}:
-            return {}
         if not allowed.issubset(data):
             raise ValueError(
                 "only full UUID masks supported; numeric CUDA order may differ from nvidia-smi"
@@ -80,7 +124,7 @@ def observe():
 
 
 def sample_window(samples=3, interval=1.0):
-    if not 1 <= samples <= 60 or not 0 <= interval <= 30:
+    if type(samples) is not int or not 1 <= samples <= 60 or not 0 <= interval <= 30:
         raise ValueError("invalid sampling window")
     result = []
     for i in range(samples):
@@ -155,8 +199,8 @@ class Lease:
     """The owner token fences late heartbeats and releases after expiry."""
 
     def __init__(self, path, ttl=60, clock=time.time):
-        if ttl < 6:
-            raise ValueError("ttl must be at least 6s")
+        if not math.isfinite(ttl) or ttl < 6:
+            raise ValueError("ttl must be finite and at least 6s")
         self.path = path
         self.ttl = ttl
         self.clock = clock

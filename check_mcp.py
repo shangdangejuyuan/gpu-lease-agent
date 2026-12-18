@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -11,16 +12,22 @@ from mcp.client.stdio import stdio_client
 
 
 async def run():
-
     with tempfile.TemporaryDirectory() as tmp:
+        # The SDK drops these by default. An empty CUDA mask also has meaning.
+        env = {"PYTHONUTF8": "1"}
+        for key in ("CUDA_VISIBLE_DEVICES", "PROGRAMFILES", "PROGRAMW6432"):
+            if key in os.environ:
+                env[key] = os.environ[key]
         server = StdioServerParameters(
             command=sys.executable,
             args=[
                 "-m",
                 "gpu_lease",
-                *["--db", str(Path(tmp) / "check.sqlite"), "serve"],
+                "--db",
+                str(Path(tmp) / "check.sqlite"),
+                "serve",
             ],
-            env={"PYTHONUTF8": "1"},
+            env=env,
         )
         async with stdio_client(server) as streams, ClientSession(*streams) as client:
             init = await client.initialize()
@@ -33,6 +40,8 @@ async def run():
             data = response.structuredContent or json.loads(response.content[0].text)
             if data["decision"] not in ("admit", "wait"):
                 raise ValueError("invalid decision")
+            if env.get("CUDA_VISIBLE_DEVICES") in ("", "-1") and data["devices"]:
+                raise ValueError("MCP server ignored the CUDA device mask")
             print(
                 json.dumps(
                     dict(protocol=init.protocolVersion, tools=names, result=data),

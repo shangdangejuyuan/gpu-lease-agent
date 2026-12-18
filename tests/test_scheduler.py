@@ -7,7 +7,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from gpu_lease.scheduler import Lease, Request, decide, observe, parse, supervise
+from gpu_lease.scheduler import (
+    Lease,
+    Request,
+    _nvidia_environment,
+    decide,
+    observe,
+    parse,
+    sample_window,
+    supervise,
+)
 
 ONE = "0, Sample, GPU-a, 4096, 10"
 TWO = ONE + "\n1, Sample, GPU-b, 8192, 0"
@@ -101,6 +110,45 @@ class Scheduling(unittest.TestCase):
         with patch.dict(os.environ, CUDA_VISIBLE_DEVICES="0"):
             with self.assertRaises(ValueError):
                 observe()
+
+    @patch("gpu_lease.scheduler.subprocess.check_output")
+    def test_explicitly_hidden_devices(self, smi):
+        for mask in ("", "-1"):
+            with patch.dict(os.environ, CUDA_VISIBLE_DEVICES=mask):
+                self.assertEqual(observe(), {})
+        smi.assert_not_called()
+
+    @patch("gpu_lease.scheduler.os.name", "nt")
+    def test_windows_nvml_isolation(self):
+        for key in ("PROGRAMFILES", "PROGRAMW6432"):
+            source = {
+                key: r"C:\Programs",
+                "CUDA_VISIBLE_DEVICES": "GPU-b",
+                "PRIVATE_TEST_VARIABLE": "ignored",
+            }
+            with patch.dict(os.environ, source, clear=True):
+                env = _nvidia_environment()
+                self.assertEqual(
+                    env, {key: r"C:\Programs", "CUDA_VISIBLE_DEVICES": "GPU-b"}
+                )
+
+    @unittest.skipUnless(os.name == "nt", "Windows registry fallback")
+    def test_windows_minimal_environment(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(_nvidia_environment()["PROGRAMFILES"])
+
+    def test_invalid_resource_values(self):
+        for value in (float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                Lease(self.db, ttl=value)
+            with self.assertRaises(ValueError):
+                Request(value)
+        with self.assertRaises(ValueError):
+            Request(3000, count=1.5)
+        with self.assertRaises(ValueError):
+            sample_window(samples=True)
+        with self.assertRaises(ValueError):
+            parse("0, Device, GPU-, 100, 20")
 
     def test_bad_input(self):
         for s in [ONE + "\n" + ONE, "0,B,GPU-a,300,N/A"]:

@@ -1,0 +1,37 @@
+{
+  "protocol": "2025-11-25",
+  "tools": [
+    "plan_gpus"
+  ],
+  "result": {
+    "decision": "admit",
+    "eligible_count": 1,
+    "shortfall": 0,
+    "requested": {
+      "mib": 1024,
+      "count": 1,
+      "margin": 512,
+      "max_busy": 50
+    },
+    "selected_indices": [
+      0
+    ],
+    "devices": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "free_mib": [
+          14183,
+          14183,
+          14183
+        ],
+        "utilization_pct": [
+          11,
+          8,
+          8
+        ],
+        "reasons": []
+      }
+    ]
+  }
+}

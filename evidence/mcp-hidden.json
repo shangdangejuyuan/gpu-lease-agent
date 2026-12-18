@@ -1,0 +1,19 @@
+{
+  "protocol": "2025-11-25",
+  "tools": [
+    "plan_gpus"
+  ],
+  "result": {
+    "decision": "wait",
+    "eligible_count": 0,
+    "shortfall": 1,
+    "requested": {
+      "mib": 1024,
+      "count": 1,
+      "margin": 512,
+      "max_busy": 50
+    },
+    "selected_indices": [],
+    "devices": []
+  }
+}
